@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ПакетОфис</title><link rel="stylesheet" href="lab.css"><script defer src="tracking-config.js"></script><script defer src="lab.js"></script></head>
+<body class="office" data-project="office"><div class="shell"><nav><a href="index.html">← Учебные проекты</a><span>Word · Excel · PowerPoint</span></nav><main>
+<p class="eyebrow">Пакетная замена текста</p><h1>ПакетОфис</h1><p class="lead">Попробуй маршрут от загрузки пакета до получения архива. Для проверки есть демонстрационные файлы.</p>
+<div class="workspace"><section class="panel">
+<h2>1. Добавь файлы</h2><label class="picker">Выбрать DOCX, XLSX или PPTX<input type="file" id="files" accept=".docx,.xlsx,.pptx" multiple></label><button id="demo" class="quiet">Использовать примеры</button><p id="file-result" class="hint" aria-live="polite">Пока файлы не выбраны.</p>
+<details id="limits"><summary>Форматы и лимиты</summary><p>До 10 документов в формате DOCX, XLSX или PPTX. Размер одного файла до 10 МБ.</p></details>
+<details id="policy"><summary>Как используются файлы</summary><p>Страница проверяет только формат и размер. Текст в предпросмотре и архиве демонстрационный. Выбранные документы не отправляются на сервер.</p></details>
+</section><section class="panel">
+<h2>2. Настрой замену</h2>
+<label>Что найти<input id="find" type="text" value="Старое название" maxlength="60"></label>
+<label>Чем заменить<input id="replace" type="text" value="Новое название" maxlength="60"></label>
+<div class="actions"><button id="preview" class="quiet" disabled>Предпросмотр</button><button id="process" class="primary" disabled>Обработать пакет</button></div>
+<div id="office-result" class="result" aria-live="polite">После предпросмотра станет доступна обработка.</div><button id="download" class="primary" hidden>Скачать ZIP</button>
+</section></div></main><footer>Учебный прототип. ZIP содержит демонстрационные результаты замены.</footer></div></body></html>

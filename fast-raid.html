@@ -1,0 +1,8 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Быстрый рейд</title><link rel="stylesheet" href="lab.css"><script defer src="tracking-config.js"></script><script defer src="lab.js"></script></head>
+<body class="raid" data-project="raid"><div class="shell"><nav><a href="index.html">← Учебные проекты</a><span>Гостевой режим</span></nav>
+<main><section class="layout"><div><p class="eyebrow">Браузерный extraction-шутер</p><h1>Быстрый<br>рейд<span>.</span></h1><p class="lead">Проверь снаряжение, зайди в зону и эвакуируйся с добычей. Пробный запуск в этой вкладке.</p><button id="play" class="primary">Играть</button><details id="rules"><summary>Как играть</summary><p>Можно начать тренировку или перейти в обычный рейд. Выбери тайник и нажми «Эвакуироваться», чтобы посмотреть итог.</p></details></div>
+<div class="arena" aria-label="Схема учебной зоны"><span class="eyebrow">Карта зоны</span><div class="map"><span class="point entry">Вход</span><span class="point loot">Тайник</span><span class="point exit">Выход</span></div><p>Подбери добычу и доберись до точки выхода.</p></div></section>
+<section class="panel stage" id="raid-stage" aria-live="polite" hidden>
+<p class="eyebrow">Режим рейда</p><h2 id="raid-title">Подготовка</h2><p id="raid-note"></p><div id="raid-actions" class="actions"></div>
+</section></main><footer>Учебный прототип. Все рейды проходят локально в браузере.</footer></div></body></html>
