@@ -1,7 +1,8 @@
 "use strict";
 
 const project = document.body.dataset.project;
-const config = window.labTracking || {};
+const tracking = window.labTracking || {};
+const config = tracking.site && location.href.startsWith(tracking.site) ? tracking : {};
 const id = (name) => document.getElementById(name);
 
 function loadScript(url) {
@@ -12,6 +13,15 @@ function loadScript(url) {
 }
 
 window.dataLayer = window.dataLayer || [];
+
+const directAnalytics = !!config.ga4Direct && /^G-[A-Z0-9]+$/.test(config.ga4 || "");
+if (directAnalytics) {
+  window.gtag = function () { window.dataLayer.push(arguments); };
+  window.gtag("js", new Date());
+  window.gtag("config", config.ga4, { send_page_view: true });
+  loadScript("https://www.googletagmanager.com/gtag/js?id=" + config.ga4);
+}
+
 if (/^GTM-[A-Z0-9]+$/.test(config.gtm || "")) {
   window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
   loadScript("https://www.googletagmanager.com/gtm.js?id=" + config.gtm);
@@ -34,7 +44,7 @@ const localDebug = new URLSearchParams(location.search).get("lab_debug") === "1"
 let localEventLog;
 if (localDebug) {
   const panel = document.createElement("details");
-  panel.className = "panel lab-debug";
+  panel.className = "lab-debug";
   panel.open = true;
   const title = document.createElement("summary");
   title.textContent = "Проверка событий";
@@ -57,6 +67,7 @@ function event(name) {
     localEventLog.append(item);
   }
   window.dataLayer.push({ event: name, project });
+  if (directAnalytics) window.gtag("event", name, { demo_project: project });
   if (typeof window.ym === "function" && config.metrika) {
     window.ym(Number(config.metrika), "reachGoal", name, { demo_project: project });
   }
@@ -134,130 +145,359 @@ if (project === "raid") {
   event("landing_view");
 }
 
-if (project === "office") {
-  const samples = ["Памятка.docx", "План.xlsx", "Слайды.pptx"];
-  const demoText = "Проект «Старое название». Материалы учебного пакета.";
-  let names = [];
-  let replacement = "";
-  let archiveSent = false;
 
-  function setFiles(files, rejected) {
-    event("batch_upload_start");
-    names = files;
-    replacement = "";
-    archiveSent = false;
-    id("preview").disabled = !names.length;
+if (project === "office") {
+  let selected = [];
+  let previewed = [];
+  let output;
+  let archived = false;
+  let revision = 0;
+  let busy = false;
+
+  function resetResult(message) {
+    revision++;
+    previewed = [];
+    output = undefined;
     id("process").disabled = true;
     id("download").hidden = true;
-    id("office-result").textContent = "Проверь правило перед обработкой.";
-    id("file-result").textContent = (names.length ? "Принято: " + names.length + ". " + names.join(", ") : "Подходящих файлов нет.") +
-      (rejected ? " Отклонено: " + rejected + "." : "");
-    if (names.length) event("upload_validated");
+    id("office-result").textContent = message;
   }
 
-  id("demo").addEventListener("click", () => setFiles(samples, 0));
-  id("files").addEventListener("change", (ev) => {
-    const chosen = Array.from(ev.target.files);
-    const valid = chosen.filter(file => /\.(docx|xlsx|pptx)$/i.test(file.name) && file.size <= 10_000_000).slice(0,10);
-    setFiles(valid.map(file => file.name), chosen.length - valid.length);
-  });
-  for (const [name, key] of [["limits", "limits_view"], ["policy", "policy_view"]]) {
-    id(name).addEventListener("toggle", (ev) => { if (ev.target.open) event(key); });
+  function addFiles(files) {
+    event("batch_upload_start");
+    selected = [...files].filter(file => /\.(docx|xlsx|pptx)$/i.test(file.name) && file.size <= 10_000_000).slice(0, 10);
+    const rejected = files.length - selected.length;
+    id("preview").disabled = !selected.length;
+    resetResult(selected.length ? "Проверь, что изменится, через предпросмотр." : "Добавь поддерживаемые документы.");
+    id("file-result").textContent = (selected.length ? selected.map(file => file.name).join(", ") : "Подходящих файлов нет.") +
+      (rejected ? " Отклонено: " + rejected + "." : "");
+    if (selected.length) event("upload_validated");
   }
-  for (const name of ["find", "replace"]) {
-    id(name).addEventListener("input", () => {
-      id("process").disabled = true;
-      id("download").hidden = true;
+
+  id("demo").addEventListener("click", () => {
+    id("files").value = "";
+    addFiles(["Памятка.docx", "План.docx"].map((name, i) => new File([
+      exampleDocument(i ? "Старое название. План работ на неделю." : "Старое название. Памятка для сотрудников.")
+    ], name)));
+  });
+  id("files").addEventListener("change", (ev) => addFiles(ev.target.files));
+  const dropZone = id("upload-zone");
+  for (const type of ["dragover","dragleave","drop"]) {
+    dropZone.addEventListener(type, ev => {
+      ev.preventDefault();
+      dropZone.classList.toggle("is-dragging", type === "dragover");
+      if (type === "drop") addFiles(ev.dataTransfer.files);
     });
   }
-  id("preview").addEventListener("click", () => {
-    const query = id("find").value.trim();
-    const update = id("replace").value;
-    if (!query || !demoText.includes(query)) {
-      event("no_hits");
-      id("office-result").textContent = "В демонстрационном тексте совпадений нет.";
-      id("process").disabled = true;
+  for (const [name, key] of [["limits","limits_view"],["policy","policy_view"]]) {
+    id(name).addEventListener("toggle", ev => { if (ev.target.open) event(key); });
+  }
+  for (const name of ["find","replace"]) {
+    id(name).addEventListener("input", () => resetResult("Правило изменилось. Обнови предпросмотр."));
+  }
+
+  id("preview").addEventListener("click", async () => {
+    if (busy) return;
+    const search = id("find").value;
+    if (!search.trim()) {
+      resetResult("Введи текст для поиска.");
       return;
     }
-    replacement = demoText.replaceAll(query, update);
-    id("office-result").textContent = replacement;
+    const replace = id("replace").value;
+    resetResult("Проверяю документы…");
+    const version = revision;
+    busy = true;
+    id("preview").disabled = true;
+    const proposed = [];
+    const errors = [];
+    for (const file of selected) {
+      try {
+        proposed.push(await replaceDocument(file, search, replace));
+      } catch {
+        errors.push(file.name);
+      }
+    }
+    busy = false;
+    id("preview").disabled = !selected.length;
+    if (version !== revision) return;
+    previewed = proposed.filter(file => file.count > 0);
+    const hits = previewed.reduce((sum, file) => sum + file.count, 0);
+    if (!hits) {
+      event("no_hits");
+      id("office-result").textContent = errors.length
+        ? "Часть документов не удалось прочитать: " + errors.join(", ")
+        : "Совпадений нет.";
+      if (errors.length) event("batch_error");
+      return;
+    }
+    const item = previewed[0];
+    id("office-result").textContent = "Совпадений: " + hits + ". Документов: " + previewed.length +
+      ".\nДо: " + item.before + "\nПосле: " + item.after +
+      (errors.length ? "\nНе прочитаны: " + errors.join(", ") : "");
     id("process").disabled = false;
     event("preview_ready");
   });
-  id("process").addEventListener("click", () => {
+
+  id("process").addEventListener("click", async () => {
+    if (!previewed.length || busy) return;
     event("batch_start");
-    archiveSent = false;
-    id("download").hidden = false;
+    const version = revision;
+    busy = true;
+    id("preview").disabled = true;
     id("process").disabled = true;
-    id("office-result").textContent = "Демонстрационный результат готов для " + names.length + " файлов.";
-    event("batch_done");
-  });
-  id("download").addEventListener("click", () => {
     try {
-      const payload = "ПакетОфис — учебный отчёт\nФайлов в пакете: " + names.length + "\n\n" + replacement + "\n";
-      const url = URL.createObjectURL(zipReport(payload));
-      const link = document.createElement("a");
-      link.download = "packet-office-demo.zip";
-      link.href = url;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      if (!archiveSent) {
-        archiveSent = true;
-        event("zip_served");
+      const members = [];
+      for (const [i, file] of previewed.entries()) {
+        const name = "готово/" + (i + 1) + "-" + file.name.replace(/[\\/]/g, "_");
+        members.push(storedEntry(name, new Uint8Array(await writeZip(file.entries).arrayBuffer())));
       }
-    } catch (error) {
-      id("office-result").textContent = "Архив не удалось подготовить. Можно повторить загрузку.";
-      event("zip_error");
+      if (version !== revision) return;
+      const report = previewed.map(file => file.name + " — замен: " + file.count).join("\n");
+      members.push(storedEntry("report.txt", new TextEncoder().encode(report + "\n")));
+      output = writeZip(members);
+      archived = false;
+      id("office-result").textContent = "Готово: " + previewed.length + " документов.\n" + report;
+      id("download").hidden = false;
+      event("batch_done");
+    } catch {
+      id("office-result").textContent = "Архив не удалось подготовить.";
+      event("batch_error");
+    } finally {
+      busy = false;
+      id("preview").disabled = !selected.length;
+    }
+  });
+
+  id("download").addEventListener("click", () => {
+    if (!output) return;
+    const url = URL.createObjectURL(output);
+    const link = document.createElement("a");
+    link.download = "packet-office.zip";
+    link.href = url;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    if (!archived) {
+      archived = true;
+      event("zip_served");
     }
   });
   event("tool_view");
 }
 
-function zipReport(text) {
+const nsContent = "http://schemas.openxmlformats.org/package/2006/content-types";
+const nsRel = "http://schemas.openxmlformats.org/package/2006/relationships";
+const nsWord = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const nsExcel = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const nsSlide = "http://schemas.openxmlformats.org/drawingml/2006/main";
+const nsXml = "http://www.w3.org/XML/1998/namespace";
+
+function exampleDocument(text) {
+  const members = [
+    ["[Content_Types].xml", '<Types xmlns="' + nsContent + '"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
+    ["_rels/.rels", '<Relationships xmlns="' + nsRel + '"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
+    ["word/document.xml", '<w:document xmlns:w="' + nsWord + '"><w:body><w:p><w:r><w:t>' + text + '</w:t></w:r></w:p></w:body></w:document>']
+  ];
   const encoder = new TextEncoder();
-  const fileName = encoder.encode("demo-report.txt");
-  const content = encoder.encode(text);
+  return writeZip(members.map(([name, value]) => storedEntry(name, encoder.encode(value))));
+}
+
+function storedEntry(name, content) {
   let crc = 0xffffffff;
   for (const byte of content) {
     crc ^= byte;
-    for (let bit = 0; bit < 8; bit++) {
-      crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
-    }
+    for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
   }
-  crc = (crc ^ 0xffffffff) >>> 0;
-  const prepare = (length) => {
+  return { name, content, crc: (crc ^ 0xffffffff) >>> 0, size: content.length, method: 0 };
+}
+
+function readZip(buffer) {
+  const view = new DataView(buffer);
+  const bytes = new Uint8Array(buffer);
+  const u32 = n => view.getUint32(n, true);
+  const u16 = n => view.getUint16(n, true);
+  const decoder = new TextDecoder();
+  let end = bytes.length - 22;
+  const min = Math.max(0, end - 65535);
+  while (end >= min && !(u32(end) === 0x06054b50 && end + 22 + u16(end+20) === bytes.length)) end--;
+  if (end < min || u16(end+4) !== 0 || u16(end+6) !== 0) throw new Error("Unsupported archive");
+  const count = u16(end+10);
+  let p = u32(end+16);
+  if (count > 1600 || p + u32(end+12) !== end) throw new Error("Invalid archive");
+  const members = [];
+  for (let i = 0; i < count; i++) {
+    if (p + 46 > end || u32(p) !== 0x02014b50 || (u16(p+8) & 1)) throw new Error("Encrypted or invalid archive");
+    const method = u16(p+10);
+    const packed = u32(p+20);
+    const size = u32(p+24);
+    const length = u16(p+28);
+    const next = p + 46 + length + u16(p+30) + u16(p+32);
+    const offset = u32(p+42);
+    if (next > end || offset + 30 > end || u32(offset) !== 0x04034b50) throw new Error("Invalid directory");
+    const start = offset + 30 + u16(offset+26) + u16(offset+28);
+    if (start + packed > end || ![0,8].includes(method)) throw new Error("Unsupported member");
+    const name = decoder.decode(bytes.subarray(p+46,p+46+length));
+    members.push({name, method, size, crc:u32(p+16), content:bytes.subarray(start,start+packed)});
+    p = next;
+  }
+  return members;
+}
+
+async function unpack(entry) {
+  if (entry.size > 12_000_000) throw new Error("Part too large");
+  if (entry.method === 0) return entry.content;
+  const stream = new Blob([entry.content]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  const reader = stream.getReader();
+  const data = new Uint8Array(entry.size);
+  let at = 0;
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      if (at + value.length > data.length) throw new Error("Invalid part length");
+      data.set(value, at);
+      at += value.length;
+    }
+  } finally { await reader.cancel(); }
+  if (at !== data.length) throw new Error("Invalid part length");
+  return data;
+}
+
+async function replaceDocument(file, search, replacement) {
+  const entries = readZip(await file.arrayBuffer());
+  const extension = file.name.split(".").at(-1).toLowerCase();
+  const scope = {
+    docx: [/^word\/(?:document|header\d+|footer\d+|footnotes|endnotes)\.xml$/,nsWord],
+    xlsx: [/^xl\/(?:sharedStrings|worksheets\/sheet\d+)\.xml$/,nsExcel],
+    pptx: [/^ppt\/slides\/slide\d+\.xml$/,nsSlide]
+  };
+  const [pattern, namespace] = scope[extension];
+  if (!entries.some(entry => pattern.test(entry.name))) throw new Error("Unsupported document");
+  let count = 0;
+  let before = "";
+  let after = "";
+  const parser = new DOMParser();
+  const serialize = new XMLSerializer();
+  for (const [i, entry] of entries.entries()) {
+    if (!pattern.test(entry.name)) continue;
+    const content = await unpack(entry);
+    const decoder = (content[0] === 255 && content[1] === 254) ? new TextDecoder("utf-16le")
+      : (content[0] === 254 && content[1] === 255) ? new TextDecoder("utf-16be") : new TextDecoder("utf-8",{fatal:true});
+    const xml = parser.parseFromString(decoder.decode(content),"application/xml");
+    if (xml.querySelector("parsererror")) throw new Error("Invalid XML");
+    let changed = false;
+    for (const node of xml.getElementsByTagNameNS(namespace,"t")) {
+      const text = node.textContent;
+      const pieces = text.split(search);
+      if (pieces.length < 2) continue;
+      const edited = pieces.join(replacement);
+      node.textContent = edited;
+      if (namespace === nsWord && /^\s|\s$/.test(edited)) node.setAttributeNS(nsXml,"xml:space","preserve");
+      if (!count) {
+        before = text.slice(0, 145);
+        after = edited.slice(0, 145);
+      }
+      count += pieces.length - 1;
+      changed = true;
+    }
+    if (changed) entries[i] = storedEntry(entry.name,new TextEncoder().encode(serialize.serializeToString(xml)));
+  }
+  return { name: file.name, entries, count, before, after };
+}
+
+function writeZip(entries) {
+  const encoder = new TextEncoder();
+  const prepare = length => {
     const bytes = new Uint8Array(length);
     const view = new DataView(bytes.buffer);
-    return { bytes, u16: (offset, value) => view.setUint16(offset, value, true), u32: (offset, value) => view.setUint32(offset, value, true) };
+    return {bytes,u16:(offset,value)=>view.setUint16(offset,value,true),u32:(offset,value)=>view.setUint32(offset,value,true)};
   };
-  const entry = prepare(30 + fileName.length);
-  entry.u32(0, 0x04034b50);
-  entry.u16(4, 20);
-  entry.u16(12, 0x0021);
-  entry.u32(14, crc);
-  entry.u32(18, content.length);
-  entry.u32(22, content.length);
-  entry.u16(26, fileName.length);
-  entry.bytes.set(fileName, 30);
-
-  const directory = prepare(46 + fileName.length);
-  directory.u32(0, 0x02014b50);
-  directory.u16(4, 20);
-  directory.u16(6, 20);
-  directory.u16(14, 0x0021);
-  directory.u32(16, crc);
-  directory.u32(20, content.length);
-  directory.u32(24, content.length);
-  directory.u16(28, fileName.length);
-  directory.bytes.set(fileName, 46);
-
+  const body = [];
+  const directory = [];
+  let cursor = 0;
+  let directoryLength = 0;
+  for (const entry of entries) {
+    const name = encoder.encode(entry.name);
+    const file = prepare(30 + name.length);
+    file.u32(0,0x04034b50);
+    file.u16(4,20);
+    file.u16(6,0x0800);
+    file.u16(8,entry.method);
+    file.u16(12,0x0021);
+    file.u32(14,entry.crc);
+    file.u32(18,entry.content.length);
+    file.u32(22,entry.size);
+    file.u16(26,name.length);
+    file.bytes.set(name,30);
+    const desc = prepare(46 + name.length);
+    desc.u32(0,0x02014b50);
+    desc.u16(4,20);
+    desc.u16(6,20);
+    desc.u16(8,0x0800);
+    desc.u16(10,entry.method);
+    desc.u16(14,0x0021);
+    desc.u32(16,entry.crc);
+    desc.u32(20,entry.content.length);
+    desc.u32(24,entry.size);
+    desc.u16(28,name.length);
+    desc.u32(42,cursor);
+    desc.bytes.set(name,46);
+    body.push(file.bytes, entry.content);
+    directory.push(desc.bytes);
+    cursor += file.bytes.length + entry.content.length;
+    directoryLength += desc.bytes.length;
+  }
   const end = prepare(22);
-  end.u32(0, 0x06054b50);
-  end.u16(8, 1);
-  end.u16(10, 1);
-  end.u32(12, directory.bytes.length);
-  end.u32(16, entry.bytes.length + content.length);
-  return new Blob([entry.bytes, content, directory.bytes, end.bytes], { type: "application/zip" });
+  end.u32(0,0x06054b50);
+  end.u16(8,entries.length);
+  end.u16(10,entries.length);
+  end.u32(12,directoryLength);
+  end.u32(16,cursor);
+  return new Blob([...body,...directory,end.bytes],{type:"application/zip"});
 }
+
+function drawTerrain() {
+  const field = id("raid-terrain");
+  if (!field) return;
+  const ctx = field.getContext("2d");
+  const width = field.width;
+  const height = field.height;
+  ctx.fillStyle = "#26342a";
+  ctx.fillRect(0,0,width,height);
+  for (let i = 0; i < 13; i++) {
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 6) {
+      const y = 31+i*38+32*Math.sin((x+i*16)/117)+18*Math.cos((x-i*29)/59)+11*Math.sin(x/29+i/3);
+      if (!x) ctx.moveTo(x,y);
+      else ctx.lineTo(x,y);
+    }
+    ctx.lineWidth = i%3===0 ? 2 : 1;
+    ctx.strokeStyle = i%3===0 ? "#687c59" : "#4b5e43";
+    ctx.stroke();
+  }
+  ctx.strokeStyle = "#8fa78832";
+  ctx.lineWidth = 1;
+  for(let x=45;x<width;x+=46){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
+  for(let y=42;y<height;y+=46){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
+  const points = [[132,454],[235,389],[296,388],[454,291],[533,257],[655,257],[759,119]];
+  ctx.beginPath();
+  points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+  ctx.setLineDash([12,10]);
+  ctx.strokeStyle = "#d9ec9e";
+  ctx.lineWidth = 4;
+  ctx.stroke();
+  ctx.setLineDash([]);
+  for (const [x,y] of [points[0],points[3],points.at(-1)]) {
+    ctx.beginPath();
+    ctx.arc(x,y,11,0,Math.PI*2);
+    ctx.fillStyle = "#d9ec9e";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x,y,21,0,Math.PI*2);
+    ctx.strokeStyle = "#d9ec9e99";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+  }
+}
+drawTerrain();

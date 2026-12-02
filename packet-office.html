@@ -1,15 +1,15 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ПакетОфис</title><link rel="stylesheet" href="lab.css"><script defer src="tracking-config.js"></script><script defer src="lab.js"></script></head>
-<body class="office" data-project="office"><div class="shell"><nav><a href="index.html">← Учебные проекты</a><span>Word · Excel · PowerPoint</span></nav><main>
-<p class="eyebrow">Пакетная замена текста</p><h1>ПакетОфис</h1><p class="lead">Попробуй маршрут от загрузки пакета до получения архива. Для проверки есть демонстрационные файлы.</p>
-<div class="workspace"><section class="panel">
-<h2>1. Добавь файлы</h2><label class="picker">Выбрать DOCX, XLSX или PPTX<input type="file" id="files" accept=".docx,.xlsx,.pptx" multiple></label><button id="demo" class="quiet">Использовать примеры</button><p id="file-result" class="hint" aria-live="polite">Пока файлы не выбраны.</p>
-<details id="limits"><summary>Форматы и лимиты</summary><p>До 10 документов в формате DOCX, XLSX или PPTX. Размер одного файла до 10 МБ.</p></details>
-<details id="policy"><summary>Как используются файлы</summary><p>Страница проверяет только формат и размер. Текст в предпросмотре и архиве демонстрационный. Выбранные документы не отправляются на сервер.</p></details>
-</section><section class="panel">
-<h2>2. Настрой замену</h2>
-<label>Что найти<input id="find" type="text" value="Старое название" maxlength="60"></label>
-<label>Чем заменить<input id="replace" type="text" value="Новое название" maxlength="60"></label>
-<div class="actions"><button id="preview" class="quiet" disabled>Предпросмотр</button><button id="process" class="primary" disabled>Обработать пакет</button></div>
-<div id="office-result" class="result" aria-live="polite">После предпросмотра станет доступна обработка.</div><button id="download" class="primary" hidden>Скачать ZIP</button>
-</section></div></main><footer>Учебный прототип. ZIP содержит демонстрационные результаты замены.</footer></div></body></html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ПакетОфис — замена текста в документах</title><meta name="description" content="Пакетная замена текста в Word, Excel и PowerPoint."><link rel="stylesheet" href="lab.css"><script defer src="tracking-config.js"></script><script defer src="lab.js"></script></head>
+<body class="office" data-project="office"><div class="shell"><nav class="site-nav"><a class="brand" href="packet-office.html"><i class="brand-mark" aria-hidden="true"></i> ПакетОфис</a><a href="index.html">Все проекты</a><span class="nav-status">Обработка в браузере</span></nav>
+<main><header class="office-header"><p class="eyebrow">Работа с документами</p><h1>Заменить текст<br>в нескольких файлах</h1><p class="lead">Выбери документы, проверь совпадения и скачай изменённые копии одним архивом.</p></header>
+<div class="office-layout"><section class="office-panel"><div class="section-title"><span>1</span><h2>Документы</h2></div>
+<label id="upload-zone" class="upload-zone"><i class="upload-mark" aria-hidden="true"></i><strong>Перетащи файлы сюда</strong><span>или выбери их на компьютере</span><input type="file" id="files" accept=".docx,.xlsx,.pptx" multiple aria-label="Выбрать документы"></label>
+<div class="formats"><span>DOCX</span><span>XLSX</span><span>PPTX</span></div><button id="demo" class="quiet">Использовать примеры</button><p id="file-result" class="feedback" aria-live="polite">Пока файлы не выбраны.</p>
+<details id="limits"><summary>Ограничения</summary><p>До 10 документов, до 10 МБ на файл. Замена работает внутри отдельных текстовых фрагментов, сохраняя оформление и формулы.</p></details>
+<details id="policy"><summary>Где хранятся файлы</summary><p>Документы обрабатываются в этой вкладке. Содержимое файлов не отправляется на сервер.</p></details></section>
+<section class="office-panel"><div class="section-title"><span>2</span><h2>Правило замены</h2></div>
+<label for="find">Найти</label><input id="find" type="text" value="Старое название" maxlength="120">
+<label for="replace">Заменить на</label><input id="replace" type="text" value="Новое название" maxlength="120">
+<div class="action-row"><button id="preview" class="quiet" disabled>Предпросмотр</button><button id="process" class="primary" disabled>Обработать пакет</button></div>
+<div class="office-result"><p class="eyebrow">Результат</p><p id="office-result" aria-live="polite">Здесь появятся совпадения и результаты обработки.</p><button id="download" class="primary" hidden>Скачать ZIP</button></div>
+</section></div></main><footer><span>ПакетОфис</span><span>Учебный проект по веб-аналитике</span></footer></div></body></html>
