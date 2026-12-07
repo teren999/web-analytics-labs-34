@@ -73,79 +73,6 @@ function event(name) {
   }
 }
 
-if (project === "raid") {
-  let mode = "training";
-  let raidStarted = sessionStorage.getItem("lab_first_raid") === "yes";
-  let hasLoot = false;
-  const stage = id("raid-stage");
-
-  function state(title, message, actions) {
-    stage.hidden = false;
-    id("raid-title").textContent = title;
-    id("raid-note").textContent = message;
-    id("raid-actions").replaceChildren(...actions.map(([label, action]) => {
-      const button = document.createElement("button");
-      button.className = "primary";
-      button.textContent = label;
-      button.addEventListener("click", action, { once: true });
-      return button;
-    }));
-    stage.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }
-
-  function lobby() {
-    state("Игра готова", "Выбери способ входа в зону.", [
-      ["Тренировка", () => { event("training_start"); openRaid("training"); }],
-      ["Войти в очередь", queue]
-    ]);
-  }
-
-  function queue() {
-    event("queue_enter");
-    state("В очереди", "Тестовое подключение готово.", [
-      ["Начать рейд", () => openRaid("regular")],
-      ["Отменить очередь", lobby]
-    ]);
-  }
-
-  function openRaid(kind) {
-    mode = kind;
-    hasLoot = false;
-    if (kind === "regular") {
-      event("raid_start");
-      if (!raidStarted) {
-        raidStarted = true;
-        sessionStorage.setItem("lab_first_raid", "yes");
-        event("first_raid_start");
-      }
-    }
-    state(kind === "regular" ? "Обычный рейд" : "Тренировка", "Тайник впереди. Забери комплект и отправляйся на выход.", [
-      ["Забрать добычу", () => {
-        hasLoot = true;
-        state("Добыча получена", "Теперь доберись до выхода.", [["Эвакуироваться", results]]);
-      }]
-    ]);
-  }
-
-  function results() {
-    if (mode === "training") event("training_extract");
-    else {
-      event("raid_end");
-      event("results_view");
-    }
-    state("Эвакуация успешна", hasLoot ? "Комплект сохранён до конца сессии." : "Рейд завершён.", [["Войти в очередь", queue]]);
-  }
-
-  id("rules").addEventListener("toggle", (ev) => { if (ev.target.open) event("rules_view"); });
-  id("play").addEventListener("click", () => {
-    event("play_click");
-    event("game_ready");
-    lobby();
-  });
-  event("landing_view");
-}
-
-
 if (project === "office") {
   let selected = [];
   let previewed = [];
@@ -157,30 +84,62 @@ if (project === "office") {
   function resetResult(message) {
     revision++;
     previewed = [];
+    id("file-inspector").hidden = true;
+    id("preview-list").replaceChildren();
     output = undefined;
     id("process").disabled = true;
     id("download").hidden = true;
     id("office-result").textContent = message;
   }
 
-  function addFiles(files) {
-    event("batch_upload_start");
-    selected = [...files].filter(file => /\.(docx|xlsx|pptx)$/i.test(file.name) && file.size <= 10_000_000).slice(0, 10);
-    const rejected = files.length - selected.length;
-    id("preview").disabled = !selected.length;
-    resetResult(selected.length ? "Проверь, что изменится, через предпросмотр." : "Добавь поддерживаемые документы.");
-    id("file-result").textContent = (selected.length ? selected.map(file => file.name).join(", ") : "Подходящих файлов нет.") +
-      (rejected ? " Отклонено: " + rejected + "." : "");
-    if (selected.length) event("upload_validated");
+  function setFiles(files, rejected = 0) {
+    selected = files;
+    id("preview").disabled = busy || !selected.length;
+    resetResult(selected.length ? "Проверьте изменения через предпросмотр." : "Добавьте документы для обработки.");
+    id("file-result").textContent = "Файлов в комплекте: " + selected.length + " из 10." +
+      (rejected ? " Пропущено: " + rejected + " (формат, размер или лимит комплекта)." : "");
+    const rows = selected.map((file, index) => {
+      const row = document.createElement("li");
+      const name = document.createElement("strong");
+      name.textContent = file.name;
+      const size = document.createElement("small");
+      size.textContent = Math.ceil(file.size / 1024) + " КБ";
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "Убрать";
+      remove.setAttribute("aria-label", "Убрать " + file.name);
+      remove.addEventListener("click", () => setFiles(selected.filter((_, n) => n !== index)));
+      row.append(name,size,remove);
+      return row;
+    });
+    id("file-list").replaceChildren(...rows);
   }
 
+  function addFiles(files, append = true) {
+    if (!files.length) return;
+    event("batch_upload_start");
+    const previous = append ? selected : [];
+    const accepted = Array.from(files).filter(file => /\.(docx|xlsx|pptx)$/i.test(file.name) && file.size <= 10_000_000).slice(0, 10 - previous.length);
+    setFiles([...previous,...accepted], files.length - accepted.length);
+    if (accepted.length) event("upload_validated");
+  }
+
+  function samples() {
+    return officeSampleFiles.map(({name,content}) => new File([Uint8Array.from(atob(content), c => c.charCodeAt(0))],name));
+  }
   id("demo").addEventListener("click", () => {
     id("files").value = "";
-    addFiles(["Памятка.docx", "План.docx"].map((name, i) => new File([
-      exampleDocument(i ? "Старое название. План работ на неделю." : "Старое название. Памятка для сотрудников.")
-    ], name)));
+    id("find").value = "Отдел снабжения";
+    id("replace").value = "Служба логистики";
+    addFiles(samples(), false);
   });
-  id("files").addEventListener("change", (ev) => addFiles(ev.target.files));
+  id("originals").addEventListener("click", async () => {
+    const entries = [];
+    for (const file of samples()) entries.push(storedEntry(file.name,new Uint8Array(await file.arrayBuffer())));
+    saveArchive(writeZip(entries),"Исходный-комплект.zip");
+    event("sample_download");
+  });
+  id("files").addEventListener("change", (ev) => { addFiles(ev.target.files); ev.target.value = ""; });
   const dropZone = id("upload-zone");
   for (const type of ["dragover","dragleave","drop"]) {
     dropZone.addEventListener(type, ev => {
@@ -220,6 +179,39 @@ if (project === "office") {
     busy = false;
     id("preview").disabled = !selected.length;
     if (version !== revision) return;
+    const inspector = id("preview-list");
+    for (const result of proposed) {
+      const detail = document.createElement("details");
+      const title = document.createElement("summary");
+      title.textContent = result.name + " · замен: " + result.count;
+      detail.append(title);
+      if (!result.count) {
+        const note = document.createElement("p"); note.textContent = "Совпадений нет. В итоговый ZIP этот файл не войдёт.";
+        detail.append(note);
+      }
+      for (const [before,after] of result.snippets) {
+        const pair = document.createElement("div");
+        pair.className = "change-pair";
+        for (const [label,text] of [["Было",before],["Стало",after]]) {
+          const line = document.createElement("div");
+          const key = document.createElement("b"); key.textContent = label;
+          const value = document.createElement("span"); value.textContent = text || "Пустая строка";
+          line.append(key,value); pair.append(line);
+        }
+        detail.append(pair);
+      }
+      if (result.snippets.length === 12) {
+        const note = document.createElement("p"); note.textContent = "Показаны первые 12 фрагментов.";
+        detail.append(note);
+      }
+      inspector.append(detail);
+    }
+    for (const name of errors) {
+      const message = document.createElement("p");
+      message.textContent = name + " · не удалось прочитать файл.";
+      inspector.append(message);
+    }
+    id("file-inspector").hidden = false;
     previewed = proposed.filter(file => file.count > 0);
     const hits = previewed.reduce((sum, file) => sum + file.count, 0);
     if (!hits) {
@@ -230,10 +222,8 @@ if (project === "office") {
       if (errors.length) event("batch_error");
       return;
     }
-    const item = previewed[0];
-    id("office-result").textContent = "Совпадений: " + hits + ". Документов: " + previewed.length +
-      ".\nДо: " + item.before + "\nПосле: " + item.after +
-      (errors.length ? "\nНе прочитаны: " + errors.join(", ") : "");
+    id("office-result").textContent = "Совпадений: " + hits + ". Файлов с изменениями: " + previewed.length +
+      ". Фрагменты доступны ниже." + (errors.length ? " Не прочитано: " + errors.length + "." : "");
     id("process").disabled = false;
     event("preview_ready");
   });
@@ -256,7 +246,7 @@ if (project === "office") {
       members.push(storedEntry("report.txt", new TextEncoder().encode(report + "\n")));
       output = writeZip(members);
       archived = false;
-      id("office-result").textContent = "Готово: " + previewed.length + " документов.\n" + report;
+      id("office-result").textContent = "Обработано документов: " + previewed.length + ".\n" + report;
       id("download").hidden = false;
       event("batch_done");
     } catch {
@@ -270,14 +260,7 @@ if (project === "office") {
 
   id("download").addEventListener("click", () => {
     if (!output) return;
-    const url = URL.createObjectURL(output);
-    const link = document.createElement("a");
-    link.download = "packet-office.zip";
-    link.href = url;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    saveArchive(output,"packet-office.zip");
     if (!archived) {
       archived = true;
       event("zip_served");
@@ -286,22 +269,21 @@ if (project === "office") {
   event("tool_view");
 }
 
-const nsContent = "http://schemas.openxmlformats.org/package/2006/content-types";
-const nsRel = "http://schemas.openxmlformats.org/package/2006/relationships";
+function saveArchive(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.download = name;
+  link.href = url;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 const nsWord = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const nsExcel = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const nsSlide = "http://schemas.openxmlformats.org/drawingml/2006/main";
 const nsXml = "http://www.w3.org/XML/1998/namespace";
-
-function exampleDocument(text) {
-  const members = [
-    ["[Content_Types].xml", '<Types xmlns="' + nsContent + '"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>'],
-    ["_rels/.rels", '<Relationships xmlns="' + nsRel + '"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>'],
-    ["word/document.xml", '<w:document xmlns:w="' + nsWord + '"><w:body><w:p><w:r><w:t>' + text + '</w:t></w:r></w:p></w:body></w:document>']
-  ];
-  const encoder = new TextEncoder();
-  return writeZip(members.map(([name, value]) => storedEntry(name, encoder.encode(value))));
-}
 
 function storedEntry(name, content) {
   let crc = 0xffffffff;
@@ -375,8 +357,7 @@ async function replaceDocument(file, search, replacement) {
   const [pattern, namespace] = scope[extension];
   if (!entries.some(entry => pattern.test(entry.name))) throw new Error("Unsupported document");
   let count = 0;
-  let before = "";
-  let after = "";
+  const snippets = [];
   const parser = new DOMParser();
   const serialize = new XMLSerializer();
   for (const [i, entry] of entries.entries()) {
@@ -394,16 +375,17 @@ async function replaceDocument(file, search, replacement) {
       const edited = pieces.join(replacement);
       node.textContent = edited;
       if (namespace === nsWord && /^\s|\s$/.test(edited)) node.setAttributeNS(nsXml,"xml:space","preserve");
-      if (!count) {
-        before = text.slice(0, 145);
-        after = edited.slice(0, 145);
+      if (snippets.length < 12) {
+        const start = Math.max(0, text.indexOf(search) - 48);
+        const excerpt = value => (start ? "…" : "") + value.slice(start,start+190) + (value.length > start+190 ? "…" : "");
+        snippets.push([excerpt(text),excerpt(edited)]);
       }
       count += pieces.length - 1;
       changed = true;
     }
     if (changed) entries[i] = storedEntry(entry.name,new TextEncoder().encode(serialize.serializeToString(xml)));
   }
-  return { name: file.name, entries, count, before, after };
+  return { name: file.name, entries, count, snippets };
 }
 
 function writeZip(entries) {
@@ -457,13 +439,13 @@ function writeZip(entries) {
   return new Blob([...body,...directory,end.bytes],{type:"application/zip"});
 }
 
-function drawTerrain() {
+function drawTerrain(radio = false) {
   const field = id("raid-terrain");
   if (!field) return;
   const ctx = field.getContext("2d");
   const width = field.width;
   const height = field.height;
-  ctx.fillStyle = "#26342a";
+  ctx.fillStyle = radio ? "#21333a" : "#26342a";
   ctx.fillRect(0,0,width,height);
   for (let i = 0; i < 13; i++) {
     ctx.beginPath();
@@ -480,7 +462,7 @@ function drawTerrain() {
   ctx.lineWidth = 1;
   for(let x=45;x<width;x+=46){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
   for(let y=42;y<height;y+=46){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
-  const points = [[132,454],[235,389],[296,388],[454,291],[533,257],[655,257],[759,119]];
+  const points = radio ? [[132,454],[184,343],[308,342],[454,291],[478,195],[652,161],[759,119]] : [[132,454],[235,389],[296,388],[454,291],[533,257],[655,257],[759,119]];
   ctx.beginPath();
   points.forEach(([x,y],i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
   ctx.setLineDash([12,10]);

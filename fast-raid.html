@@ -1,9 +1,73 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Быстрый рейд — браузерная игра</title><meta name="description" content="Браузерный рейд с тренировкой, тайником и эвакуацией."><link rel="stylesheet" href="lab.css"><script defer src="tracking-config.js"></script><script defer src="lab.js"></script></head>
-<body class="raid" data-project="raid"><div class="shell"><nav class="site-nav"><a class="brand" href="fast-raid.html"><i class="brand-mark" aria-hidden="true"></i> БЫСТРЫЙ РЕЙД</a><a href="index.html">Все проекты</a><span class="nav-status">Гостевой доступ</span></nav>
-<main><section class="raid-layout"><div class="raid-intro"><p class="eyebrow">Полигон № 7 / Северный сектор</p><h1>Быстрый<br>рейд<span>_</span></h1><p class="lead">Забери снаряжение из тайника и выйди из зоны с добычей. Один короткий рейд прямо в браузере.</p><div class="action-row"><button id="play" class="primary">Играть</button><a href="#raid-rules" class="text-action">Правила</a></div>
-<div class="raid-facts"><span><strong>1</strong> игрок</span><span><strong>2</strong> режима</span><span><strong>3</strong> точки на карте</span></div></div>
-<div class="raid-map" aria-label="Схема маршрута от входа к точке эвакуации"><div class="map-header"><span>Северный сектор</span><span>Карта маршрута</span></div><canvas id="raid-terrain" width="900" height="570" aria-hidden="true"></canvas><div class="map-inset"><span class="map-site map-entry"><b>01</b> Вход</span><span class="map-site map-cache"><b>02</b> Тайник</span><span class="map-site map-exit"><b>03</b> Выход</span></div></div></section>
-<section class="raid-stage" id="raid-stage" aria-live="polite" hidden><div><p class="eyebrow">Текущий рейд</p><h2 id="raid-title">Подготовка</h2><p id="raid-note"></p></div><div id="raid-actions" class="action-row"></div></section>
-<section id="raid-rules" class="rules"><details id="rules"><summary>Как проходит рейд</summary><ol><li>Нажми «Играть». В лобби можно выбрать тренировку или встать в очередь.</li><li>Открой тайник и забери комплект снаряжения.</li><li>Эвакуируйся через точку выхода. Результат появится на экране рейда.</li></ol></details></section>
-</main><footer><span>Быстрый рейд</span><span>Учебная демоверсия</span></footer></div></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Быстрый рейд — браузерная игра об эвакуации с добычей</title>
+  <meta name="description" content="Изучи маршрут северного полигона, пройди тренировку и начни рейд. Забери комплект из тайника и эвакуируйся с добычей.">
+  <link rel="canonical" href="https://teren999.github.io/web-analytics-labs-34/fast-raid.html">
+  <link rel="stylesheet" href="landings.css">
+  <script defer src="tracking-config.js"></script>
+  <script defer src="lab.js"></script>
+  <script defer src="raid.js"></script>
+</head>
+<body class="raid" data-project="raid">
+  <a class="skip" href="#play">К игре</a>
+  <header class="mast"><nav class="wrap topnav" aria-label="Навигация по сайту">
+    <a class="wordmark" href="fast-raid.html"><i aria-hidden="true" class="raid-logo"></i>Быстрый рейд</a>
+    <div class="navlinks"><a href="#sectors">Секторы</a><a href="#raid-map">Карта</a><a href="#loadout">Снаряжение</a><a href="#journal">Журнал</a></div><a class="nav-cta" href="#play">К игре</a>
+  </nav></header>
+  <main>
+    <section class="game-hero" aria-labelledby="game-title">
+      <img class="game-art" src="assets/severny-depot.webp" fetchpriority="high" alt="">
+      <div class="wrap game-copy">
+        <p class="kicker"><i class="short-rule"></i> Полигон № 7 / Северный сектор</p>
+        <h1 id="game-title">Быстрый<br><span>рейд</span></h1>
+        <p class="lead">Сигнал идёт с заброшенной ветки. Выбери сектор, собери рюкзак и реши, сколько добычи успеешь вынести до закрытия выхода.</p>
+        <div class="actions"><button type="button" id="play" class="primary"><i class="play-icon" aria-hidden="true"></i> Играть</button><a class="hero-link" href="#sectors">Выбрать сектор</a></div>
+      </div>
+    </section>
+    <div class="game-strip"><div class="wrap"><span><strong>02</strong> сектора</span><span><strong>03</strong> комплекта</span><span><strong>Solo</strong> режим игры</span></div></div>
+    <section class="wrap mission-panel" id="raid-stage" aria-labelledby="raid-title" hidden>
+      <div class="mission-image" id="mission-image"><span id="mission-sector">Трамвайное депо</span></div>
+      <div class="mission-screen"><p class="kicker" id="mission-mode">Игровой терминал</p><div aria-live="polite"><h2 id="raid-title">Подготовка</h2><p id="raid-note"></p></div><div class="meters" id="raid-meters"></div><div id="raid-actions" class="actions"></div></div>
+    </section>
+    <section id="sectors" class="wrap field-section">
+      <div class="section-head"><div><p class="kicker"><i class="short-rule"></i> Район операции</p><h2>Выбери свой сектор</h2></div><p>Место высадки определяет находки, маршрут и цену ошибки.</p></div>
+      <div class="sector-grid">
+        <article class="sector-card"><img src="assets/route-depot.webp" alt="Рельсы и освещённая ремонтная канава внутри депо" width="1084" height="724" loading="lazy"><div class="sector-text"><p class="kicker">Железнодорожная ветка</p><h3>Трамвайное депо</h3><p>В ремонтном цехе остались путевые журналы и кассеты самописца. Ближний тайник виден с платформы.</p><div class="sector-bottom"><span>Простой маршрут</span><button type="button" class="select-route" data-sector="depot" aria-pressed="true">Выбрано</button></div></div></article>
+        <article class="sector-card"><img src="assets/route-radio.webp" alt="Антенна радиопоста на опушке северного леса" width="1084" height="724" loading="lazy"><div class="sector-text"><p class="kicker">Лесная возвышенность</p><h3>Радиопост «Север»</h3><p>Архив частот спрятан за аппаратной. Дальний тайник ценнее, но путь к нему требует больше сил.</p><div class="sector-bottom"><span>Сложный маршрут</span><button type="button" class="select-route" data-sector="radio" aria-pressed="false">Выбрать сектор</button></div></div></article>
+      </div>
+    </section>
+    <section class="wrap map-section" aria-labelledby="map-title" id="raid-map">
+      <div class="section-head"><div><p class="kicker"><i class="short-rule"></i> Брифинг</p><h2 id="map-title">Карта маршрута</h2><p id="map-sector-label">Трамвайное депо</p></div><p>Выбери точку на карте, <br>чтобы узнать задачу.</p></div>
+      <div class="map-grid">
+        <div class="map-surface" aria-label="Интерактивная карта северного сектора">
+          <canvas id="raid-terrain" width="900" height="570" aria-hidden="true"></canvas>
+          <button type="button" class="pin entry" data-location="entry" aria-pressed="true">Вход</button>
+          <button type="button" class="pin cache" data-location="cache" aria-pressed="false">Тайник</button>
+          <button type="button" class="pin exit" data-location="exit" aria-pressed="false">Выход</button>
+        </div>
+        <div class="map-desc" aria-live="polite" aria-atomic="true"><p class="kicker" id="location-index">Точка 01 / 03</p><h3 id="location-name">Вход в сектор</h3><p id="location-text">Платформа ведёт в ремонтный цех. Начни с ближнего тайника, если хочешь сохранить силы для выхода.</p></div>
+      </div>
+    </section>
+    <section id="loadout" class="loadout-section"><div class="wrap gear-layout">
+      <div><p class="kicker"><i class="short-rule"></i> Подготовка к выходу</p><h2>Что в рюкзаке?</h2><p class="body-copy">Один комплект на рейд. Выбери, что важнее для твоего маршрута.</p>
+        <div class="gear-list" role="group" aria-label="Выбор снаряжения">
+          <button type="button" data-gear="light" aria-pressed="true"><span>01</span> Походный фонарь</button>
+          <button type="button" data-gear="pack" aria-pressed="false"><span>02</span> Грузовой рюкзак</button>
+          <button type="button" data-gear="beacon" aria-pressed="false"><span>03</span> Радиомаяк</button>
+        </div></div>
+      <div class="gear-dossier" aria-live="polite"><p class="kicker" id="gear-type">Оптика / разведка</p><h3 id="gear-name">Походный фонарь</h3><p id="gear-text">Освещает спуск в дальний тайник. На разведку уходит на одно деление сил меньше.</p><div class="gear-stats"><div><span>Вместимость</span><b id="gear-cap">2 находки</b></div><div><span>Короткий выход</span><b id="gear-exit">2 силы</b></div></div><button class="primary" type="button" id="launch-loadout">Играть с комплектом</button></div>
+    </div></section>
+    <section class="wrap field-section" id="journal"><div class="section-head"><div><p class="kicker"><i class="short-rule"></i> Личное дело</p><h2>Журнал рейдов</h2></div><p>Последние восемь выходов из этого браузера.</p></div>
+      <div class="journal-frame" id="raid-history" aria-live="polite">Журнал пуст. Заверши первый рейд, чтобы увидеть сектор, добычу и итог.</div>
+    </section>
+    <section id="raid-rules" class="wrap raid-instructions"><div class="section-head"><h2>Перед первым рейдом</h2></div>
+      <details id="rules"><summary>Как проходит рейд?</summary><p>Нажми «Играть» и пройди тренировку или войди в очередь на обычный рейд. На карте выбери тайник, забери добычу и доберись до выхода. Каждый переход стоит сил. Условия выхода видны до выбора.</p></details>
+      <details><summary>Чем отличается тренировка?</summary><p>В тренировке на два деления сил больше. Её результат попадёт в журнал с отдельной пометкой. Первый обычный рейд начинается после входа в очередь.</p></details>
+      <details><summary>Как считаются очки?</summary><p>Каждая находка имеет цену. Очки за всё содержимое рюкзака начисляются при эвакуации. При потере связи добыча остаётся в секторе.</p></details>
+    </section>
+  </main>
+  <footer class="wrap footer"><a class="wordmark" href="fast-raid.html"><i class="raid-logo" aria-hidden="true"></i>Быстрый рейд</a><a href="index.html">Все проекты</a></footer>
+</body></html>

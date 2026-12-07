@@ -1,15 +1,87 @@
 <!doctype html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ПакетОфис — замена текста в документах</title><meta name="description" content="Пакетная замена текста в Word, Excel и PowerPoint."><link rel="stylesheet" href="lab.css"><script defer src="tracking-config.js"></script><script defer src="lab.js"></script></head>
-<body class="office" data-project="office"><div class="shell"><nav class="site-nav"><a class="brand" href="packet-office.html"><i class="brand-mark" aria-hidden="true"></i> ПакетОфис</a><a href="index.html">Все проекты</a><span class="nav-status">Обработка в браузере</span></nav>
-<main><header class="office-header"><p class="eyebrow">Работа с документами</p><h1>Заменить текст<br>в нескольких файлах</h1><p class="lead">Выбери документы, проверь совпадения и скачай изменённые копии одним архивом.</p></header>
-<div class="office-layout"><section class="office-panel"><div class="section-title"><span>1</span><h2>Документы</h2></div>
-<label id="upload-zone" class="upload-zone"><i class="upload-mark" aria-hidden="true"></i><strong>Перетащи файлы сюда</strong><span>или выбери их на компьютере</span><input type="file" id="files" accept=".docx,.xlsx,.pptx" multiple aria-label="Выбрать документы"></label>
-<div class="formats"><span>DOCX</span><span>XLSX</span><span>PPTX</span></div><button id="demo" class="quiet">Использовать примеры</button><p id="file-result" class="feedback" aria-live="polite">Пока файлы не выбраны.</p>
-<details id="limits"><summary>Ограничения</summary><p>До 10 документов, до 10 МБ на файл. Замена работает внутри отдельных текстовых фрагментов, сохраняя оформление и формулы.</p></details>
-<details id="policy"><summary>Где хранятся файлы</summary><p>Документы обрабатываются в этой вкладке. Содержимое файлов не отправляется на сервер.</p></details></section>
-<section class="office-panel"><div class="section-title"><span>2</span><h2>Правило замены</h2></div>
-<label for="find">Найти</label><input id="find" type="text" value="Старое название" maxlength="120">
-<label for="replace">Заменить на</label><input id="replace" type="text" value="Новое название" maxlength="120">
-<div class="action-row"><button id="preview" class="quiet" disabled>Предпросмотр</button><button id="process" class="primary" disabled>Обработать пакет</button></div>
-<div class="office-result"><p class="eyebrow">Результат</p><p id="office-result" aria-live="polite">Здесь появятся совпадения и результаты обработки.</p><button id="download" class="primary" hidden>Скачать ZIP</button></div>
-</section></div></main><footer><span>ПакетОфис</span><span>Учебный проект по веб-аналитике</span></footer></div></body></html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ПакетОфис — пакетная замена текста в DOCX, XLSX и PPTX</title>
+  <meta name="description" content="Замените текст сразу в нескольких файлах Word, Excel и PowerPoint. Проверьте совпадения и скачайте изменённые копии одним ZIP. Обработка проходит в браузере.">
+  <link rel="canonical" href="https://teren999.github.io/web-analytics-labs-34/packet-office.html">
+  <link rel="stylesheet" href="landings.css">
+  <script defer src="tracking-config.js"></script>
+  <script defer src="assets/office-samples.js"></script>
+  <script defer src="lab.js"></script>
+  <script defer src="landings.js"></script>
+</head>
+<body class="office" data-project="office">
+  <a class="skip" href="#workbench">К обработке документов</a>
+  <header class="mast"><nav class="wrap topnav" aria-label="Навигация по сайту">
+    <a class="wordmark" href="packet-office.html"><i class="papers-logo" aria-hidden="true"></i>ПакетОфис</a>
+    <div class="navlinks"><a href="#scenarios">Сценарии</a><a href="#workbench">Обработка</a><a href="#formats">Форматы</a><a href="#faq">Вопросы</a></div>
+    <a class="nav-cta" href="#workbench">Открыть инструмент</a>
+  </nav></header>
+  <main>
+    <section class="office-hero wrap" aria-labelledby="office-title">
+      <div class="office-pitch">
+        <p class="kicker"><i class="short-rule"></i> Пакетная замена текста</p>
+        <h1 id="office-title">Одна замена.<br><em>Во всех файлах.</em></h1>
+        <p class="lead">Исправьте название отдела в приказе, реестре и презентации за один проход. Сначала увидите фрагменты с заменами, затем скачаете копии.</p>
+        <div class="actions"><button type="button" class="primary" id="try-sample">Открыть демокомплект</button><a class="inline-link" href="#workbench">Выбрать свои файлы</a></div>
+        <p class="privacy-line"><i class="lock-icon" aria-hidden="true"></i> Файлы обрабатываются в вашей вкладке</p>
+      </div>
+      <div class="sample-stage" id="example" aria-label="Интерактивный пример замены">
+        <div class="sample-top"><span class="folder-tab">Комплект отдела</span><span class="sample-count">3 формата</span></div>
+        <div class="sample-paper">
+          <div class="sample-file"><span id="format-icon" class="file-emblem">W</span><div><h2 id="sample-name">Приказ.docx</h2><p id="sample-kind">Документ Word</p></div></div>
+          <div class="diff" aria-live="polite" aria-atomic="true">
+            <div class="diff-line before"><span class="diff-label">Было</span><p><del id="sample-old">Отдел снабжения</del><span class="sample-tail"> передаёт экземпляры в архив.</span></p></div>
+            <div class="diff-line after"><span class="diff-label">Стало</span><p><ins id="sample-new">Служба логистики</ins><span class="sample-tail"> передаёт экземпляры в архив.</span></p></div>
+          </div>
+        </div>
+        <div class="sample-tabs" role="group" aria-label="Формат примера">
+          <button type="button" data-format="word" aria-pressed="true">Word</button><button type="button" data-format="excel" aria-pressed="false">Excel</button><button type="button" data-format="slides" aria-pressed="false">PowerPoint</button>
+        </div>
+      </div>
+    </section>
+    <div class="office-process"><ol class="wrap"><li><b>01</b><span>Выберите документы</span></li><li><b>02</b><span>Сверьте изменения</span></li><li><b>03</b><span>Скачайте архив</span></li></ol></div>
+    <section class="wrap office-cases" id="scenarios">
+      <div class="section-head"><div><p class="kicker"><i class="short-rule"></i> Библиотека примеров</p><h2>С какой задачи начнём?</h2></div><p>Три сценария на одном комплекте.<br>Для каждого уже задано своё правило.</p></div>
+      <div class="case-grid">
+        <article class="case-item"><div class="case-drawing case-folder" aria-hidden="true"><i></i><i></i><i></i></div><p class="case-type">Оргструктура</p><h3>Переименовать отдел</h3><p>Обновите исполнителя сразу в приказе, реестре и слайде для совещания.</p><button class="case-launch" type="button" data-preset="department">Открыть сценарий</button></article>
+        <article class="case-item"><div class="case-drawing case-calendar" aria-hidden="true"><b>I</b><b>II</b></div><p class="case-type">Отчётность</p><h3>Сменить квартал</h3><p>Подготовьте комплект для следующего периода и сверьте подписи в каждом файле.</p><button class="case-launch" type="button" data-preset="period">Открыть сценарий</button></article>
+        <article class="case-item"><div class="case-drawing case-address" aria-hidden="true"><i></i><i></i><b>12</b></div><p class="case-type">Реквизиты</p><h3>Обновить адрес</h3><p>Замените место передачи документов. Оригиналы останутся у вас для сравнения.</p><button class="case-launch" type="button" data-preset="address">Открыть сценарий</button></article>
+      </div>
+    </section>
+    <section class="work-area" id="workbench" aria-labelledby="work-title"><div class="wrap">
+      <div class="section-head"><div><p class="kicker"><i class="short-rule"></i> Рабочая область</p><h2 id="work-title">Обработать документы</h2></div><p>До 10 файлов в комплекте <br>До 10 МБ на файл</p></div>
+      <div class="workspace-grid">
+        <section class="work-col" aria-labelledby="pick-title"><h3 id="pick-title">Выберите файлы</h3>
+          <label id="upload-zone" class="upload-zone"><i class="sheet-symbol" aria-hidden="true"></i><strong>Добавьте документы в комплект</strong><span>или выберите файлы на компьютере</span><small>DOCX &nbsp;·&nbsp; XLSX &nbsp;·&nbsp; PPTX</small><input type="file" id="files" accept=".docx,.xlsx,.pptx" multiple aria-label="Выбрать документы"></label>
+          <div class="sample-actions"><button id="demo" class="quiet" type="button">Использовать примеры</button><button type="button" id="originals" class="text-action">Скачать исходный комплект</button></div><p class="feedback" id="file-result" aria-live="polite">Пока файлы не выбраны.</p><ul class="queue-list" id="file-list" aria-label="Файлы в комплекте"></ul>
+        </section>
+        <section class="work-col" aria-labelledby="rule-title"><h3 id="rule-title">Задайте замену</h3>
+          <label class="field-label" for="find">Найти</label><input id="find" type="text" value="Отдел снабжения" maxlength="120">
+          <label class="field-label" for="replace">Заменить на</label><input id="replace" type="text" value="Служба логистики" maxlength="120">
+          <p class="rule-hint">Поиск учитывает регистр. Оставьте второе поле пустым, чтобы удалить найденный текст.</p><div class="actions form-actions"><button id="preview" type="button" class="quiet" disabled>Предпросмотр</button><button id="process" type="button" class="primary" disabled>Обработать пакет</button></div>
+          <div class="result-box"><h4>Результат</h4><p id="office-result" aria-live="polite">Здесь появятся совпадения и результаты обработки.</p><button id="download" type="button" class="primary" hidden>Скачать ZIP</button></div>
+        </section>
+      </div>
+      <section id="file-inspector" class="inspector" hidden aria-labelledby="inspector-title"><div class="section-head"><div><p class="kicker">Предпросмотр комплекта</p><h3 id="inspector-title">Изменения по файлам</h3></div><p>Раскройте файл, чтобы увидеть его фрагменты.</p></div><div id="preview-list"></div></section>
+    </div></section>
+    <section id="formats" class="wrap format-guide"><div class="section-head"><div><p class="kicker"><i class="short-rule"></i> Совместимость</p><h2>Где ищется текст</h2></div><p>В одном ZIP могут быть документы разных форматов.</p></div>
+      <div class="format-rows">
+        <div><b class="file-emblem word">W</b><h3>Word <small>.docx</small></h3><p>Основной текст, колонтитулы и сноски. Замена сохраняет оформление текстового фрагмента.</p></div>
+        <div><b class="file-emblem excel">X</b><h3>Excel <small>.xlsx</small></h3><p>Текстовые значения ячеек. Формулы, числа и ссылки на ячейки сохраняются.</p></div>
+        <div><b class="file-emblem slides">P</b><h3>PowerPoint <small>.pptx</small></h3><p>Текст на слайдах, включая заголовки и подписи. Текст внутри изображений остаётся частью картинки.</p></div>
+      </div>
+    </section>
+    <section class="wrap info-area" id="faq" aria-labelledby="faq-title"><div><p class="kicker"><i class="short-rule"></i> О сервисе</p><h2 id="faq-title">Частые вопросы</h2></div>
+      <div class="accordion">
+        <details id="policy"><summary>Куда попадают мои документы?</summary><p>Документы открываются и обрабатываются в этой вкладке. Содержимое и введённый текст замены остаются на устройстве. После закрытия вкладки файлы нужно выбрать заново.</p></details>
+        <details id="limits"><summary>Какие форматы и ограничения?</summary><p>Можно выбрать до 10 файлов DOCX, XLSX и PPTX размером до 10 МБ каждый. Сервис ищет точную строку с учётом регистра. Если внутри слова менялось оформление, строка может быть разбита на фрагменты. Перед обработкой проверьте предпросмотр.</p></details>
+        <details><summary>Что будет с оригиналами?</summary><p>В ZIP попадут копии файлов с совпадениями и текстовый отчёт. Имена в архиве пронумерованы, поэтому два одноимённых документа сохранятся отдельно. Исходные файлы останутся на компьютере.</p></details>
+      <details><summary>Можно ли сначала проверить учебные файлы?</summary><p>Да. В рабочей области нажмите «Скачать исходный комплект». Откройте приказ, реестр и брифинг в офисной программе, затем сравните их с файлами из обработанного ZIP.</p></details>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer"><a class="wordmark" href="packet-office.html"><i class="papers-logo" aria-hidden="true"></i>ПакетОфис</a><a href="index.html">Все проекты</a></footer>
+</body></html>
