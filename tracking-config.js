@@ -4,5 +4,5 @@ window.labTracking = {
   gtm: "GTM-WRQVD3F4",
   ga4: "G-X634D5ZF2Z",
   ga4Direct: true,
-  vk: ""
+  vk: "3826992"
 };
