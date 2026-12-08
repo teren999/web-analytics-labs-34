@@ -34,7 +34,12 @@ if (/^\d+$/.test(config.metrika || "")) {
   window.ym(Number(config.metrika), "init", { clickmap: true, trackLinks: true, accurateTrackBounce: true });
 }
 
-if (/^\d+$/.test(config.vk || "")) {
+const vkEvent = {
+  raid: "first_raid_start",
+  office: "zip_served"
+}[project];
+const vkAnalytics = Boolean(vkEvent) && /^\d+$/.test(config.vk || "");
+if (vkAnalytics) {
   window._tmr = window._tmr || [];
   window._tmr.push({ id: config.vk, type: "pageView", start: Date.now() });
   loadScript("https://top-fwz1.mail.ru/js/code.js");
@@ -70,6 +75,9 @@ function event(name) {
   if (directAnalytics) window.gtag("event", name, { demo_project: project });
   if (typeof window.ym === "function" && config.metrika) {
     window.ym(Number(config.metrika), "reachGoal", name, { demo_project: project });
+  }
+  if (vkAnalytics && name === vkEvent) {
+    window._tmr.push({ type: "reachGoal", id: Number(config.vk), goal: name });
   }
 }
 
